@@ -250,6 +250,50 @@
       z-index: 10;
     }
     #help-tip.hidden { display: none; }
+
+    /* 设置按钮 */
+    .settings-btn {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0, 212, 170, 0.1);
+      border: 1px solid rgba(0, 212, 170, 0.3);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 1.2rem;
+      color: #00d4aa;
+      cursor: pointer;
+      z-index: 10;
+      transition: background 0.2s;
+    }
+    .settings-btn:hover {
+      background: rgba(0, 212, 170, 0.2);
+    }
+    .settings-btn.muted {
+      color: #666;
+      border-color: #666;
+    }
+
+    /* 排行榜按钮 */
+    .lb-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 12px;
+    }
+    .lb-btn {
+      padding: 6px 12px;
+      font-size: 0.75rem;
+      background: rgba(0, 212, 170, 0.1);
+      border: 1px solid rgba(0, 212, 170, 0.3);
+      border-radius: 6px;
+      color: #00d4aa;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .lb-btn:hover {
+      background: rgba(0, 212, 170, 0.2);
+    }
   </style>
 </head>
 <body>
@@ -271,6 +315,7 @@
   <div id="active-powerup"></div>
   <div id="pause-badge">⏸ 暂停</div>
   <div id="help-tip">按 P 键暂停/继续</div>
+  <button class="settings-btn" id="sound-toggle" title="音效开关">🔊</button>
 
   <div id="powerup-info">
     ⭐ 双倍得分<br>
@@ -286,6 +331,11 @@
     <div id="leaderboard" style="display:none">
       <h3>🏆 排行榜</h3>
       <div id="lb-list"></div>
+      <div class="lb-actions">
+        <button class="lb-btn" id="export-btn">导出</button>
+        <button class="lb-btn" id="import-btn">导入</button>
+        <button class="lb-btn" id="clear-btn">清空</button>
+      </div>
     </div>
   </div>
 </div>
@@ -347,8 +397,10 @@ const helpTip      = document.getElementById('help-tip');
 
 // ───── 音效（Web Audio API）─────
 const AC = new (window.AudioContext || window.webkitAudioContext)();
+let soundEnabled = localStorage.getItem('snake_sound') !== 'false';
 
 function playTone(freq, type, dur, vol = 0.3) {
+  if (!soundEnabled) return;
   try {
     const o = AC.createOscillator();
     const g = AC.createGain();
@@ -422,6 +474,39 @@ function renderLeaderboard() {
       <span class="pts">${s.score}</span>
     </div>
   `).join('');
+}
+function exportScores() {
+  const data = JSON.stringify(getScores(), null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'snake_scores.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function importScores() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json';
+  input.onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const imported = JSON.parse(ev.target.result);
+        if (!Array.isArray(imported)) throw new Error('格式错误');
+        const existing = getScores();
+        const merged = [...existing, ...imported].sort((a, b) => b.score - a.score).slice(0, 10);
+        localStorage.setItem('snake_scores', JSON.stringify(merged));
+        renderLeaderboard();
+      } catch(err) {
+        alert('导入失败：文件格式不正确');
+      }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
 }
 
 // ───── 游戏状态 ─────
@@ -731,6 +816,29 @@ function startGame() {
 }
 
 btn.addEventListener('click', startGame);
+
+// ───── 音效开关 ─────
+const soundToggle = document.getElementById('sound-toggle');
+function updateSoundButton() {
+  soundToggle.textContent = soundEnabled ? '🔊' : '🔇';
+  soundToggle.classList.toggle('muted', !soundEnabled);
+}
+updateSoundButton();
+soundToggle.addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  localStorage.setItem('snake_sound', soundEnabled);
+  updateSoundButton();
+});
+
+// ───── 排行榜按钮 ─────
+document.getElementById('export-btn').addEventListener('click', exportScores);
+document.getElementById('import-btn').addEventListener('click', importScores);
+document.getElementById('clear-btn').addEventListener('click', () => {
+  if (confirm('确定要清空排行榜吗？')) {
+    localStorage.removeItem('snake_scores');
+    renderLeaderboard();
+  }
+});
 
 // ───── 键盘控制 ─────
 document.addEventListener('keydown', e => {
