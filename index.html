@@ -230,6 +230,22 @@
       letter-spacing: 4px;
       pointer-events: none;
     }
+
+    /* 操作提示 */
+    #help-tip {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(0, 212, 170, 0.1);
+      border: 1px solid rgba(0, 212, 170, 0.3);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      color: #00d4aa;
+      pointer-events: none;
+      z-index: 10;
+    }
+    #help-tip.hidden { display: none; }
   </style>
 </head>
 <body>
@@ -250,6 +266,7 @@
 
   <div id="active-powerup"></div>
   <div id="pause-badge">⏸ 暂停</div>
+  <div id="help-tip">按 P 键暂停/继续</div>
 
   <div id="powerup-info">
     ⭐ 双倍得分<br>
@@ -322,6 +339,7 @@ const lbDiv        = document.getElementById('leaderboard');
 const lbList       = document.getElementById('lb-list');
 const activePU     = document.getElementById('active-powerup');
 const pauseBadge   = document.getElementById('pause-badge');
+const helpTip      = document.getElementById('help-tip');
 
 // ───── 音效（Web Audio API）─────
 const AC = new (window.AudioContext || window.webkitAudioContext)();
@@ -463,7 +481,9 @@ function schedulePowerup() {
 }
 
 function getInterval() {
-  let base = Math.max(80, 200 - (speed - 1) * 15);
+  // 优化难度曲线：使用对数函数使速度增长更平滑
+  // 初始速度 200ms，最快 100ms，增长更加渐进
+  let base = Math.max(100, 200 - Math.log(speed) * 25);
   if (powerupActive === 'slow') base = Math.min(300, base * 1.6);
   return base;
 }
@@ -675,6 +695,7 @@ function gameOver() {
   updateParticles();
   saveScore(score);
   if (score > best) { best = score; bestEl.textContent = best; }
+  helpTip.classList.add('hidden');
   overlay.className = 'gameover';
   overlayTitle.textContent = '游戏结束';
   overlayMsg.textContent = '你的成绩：';
@@ -696,6 +717,9 @@ function startGame() {
   finalScore.style.display = 'none';
   running = true; paused = false;
   pauseBadge.style.display = 'none';
+  helpTip.classList.remove('hidden');
+  // 5秒后自动隐藏帮助提示
+  setTimeout(() => helpTip.classList.add('hidden'), 5000);
   clearInterval(timer);
   timer = setInterval(gameLoop, getInterval());
   cancelAnimationFrame(frameId);
